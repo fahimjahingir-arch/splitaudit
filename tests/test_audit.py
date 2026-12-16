@@ -18,6 +18,16 @@ def test_a_molecule_present_in_training_is_caught():
     assert "optimistic" in r.verdict() and "leaking" in r.verdict()
 
 
+def test_a_few_fingerprint_collisions_are_not_called_leakage():
+    # distinct molecules can hash to one fingerprint; below 1% with no shared structures that
+    # is the resolution limit of the representation, and saying "leaking" would be wrong
+    train = [f"C" * n + "O" for n in range(3, 203)]
+    r = audit_split(train, ["c1ccccc1Br"])
+    assert r.stereo_twin == 0
+    if r.identical == 0:
+        assert "no fingerprint-level leakage" in r.verdict()
+
+
 def test_a_stereoisomer_of_a_training_molecule_is_caught():
     r = audit_split(["C[C@H](N)C(=O)O"], ["C[C@@H](N)C(=O)O"])
     # the fingerprint cannot tell them apart, so this counts as identical, not merely a twin

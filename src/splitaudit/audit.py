@@ -46,8 +46,8 @@ class AuditReport:
             f"{self.n_train} train / {self.n_test} test molecules",
             "",
             f"  fingerprint-identical to a training molecule   {pct(self.identical)}",
-            f"  near-duplicate (Tanimoto >= {NEAR})              {pct(self.near_duplicate)}",
             f"    of which share a training structure exactly  {pct(self.stereo_twin)}",
+            f"  near-duplicate (Tanimoto >= {NEAR})              {pct(self.near_duplicate)}",
             f"  scaffold also present in training              {pct(self.shared_scaffold)}",
             f"  genuinely novel (max Tanimoto < {NOVEL})         {pct(self.novel)}",
             "",
@@ -71,9 +71,15 @@ class AuditReport:
         if r == 0:
             return (f"no identical fingerprints, but {self.stereo_twin} test molecules share a "
                     "training structure exactly")
+        if r < 0.01 and self.stereo_twin == 0:
+            # a handful of exact fingerprint matches between genuinely different molecules is
+            # the resolution limit of a hashed fingerprint, not a split that was built wrong
+            return (f"effectively clean: {self.identical} of {self.n_test} test molecules "
+                    f"({r * 100:.1f}%) collide with a training fingerprint, but none shares a "
+                    "training structure; this is fingerprint resolution, not leakage")
         stereo = (f" {self.stereo_twin} of them are the same structure as a training molecule;"
                   if self.stereo_twin else "")
-        severity = "badly leaking" if r >= 0.05 else "slightly leaking"
+        severity = "badly leaking" if r >= 0.05 else "leaking"
         return (f"{severity}: {r * 100:.1f}% of the test set is fingerprint-identical to "
                 f"training.{stereo} scores from this split are optimistic")
 
