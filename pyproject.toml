@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "splitaudit"
+version = "0.1.0"
+description = "Check a molecular train/test split for leakage, and make one that passes"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{ name = "Fahim Jahingir" }]
+keywords = ["cheminformatics", "data-leakage", "train-test-split", "scaffold-split", "rdkit"]
+classifiers = [
+  "Intended Audience :: Science/Research",
+  "Topic :: Scientific/Engineering :: Chemistry",
+  "Programming Language :: Python :: 3",
+]
+dependencies = ["numpy>=1.24", "pandas>=2.0", "rdkit>=2023.3"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+splitaudit = "splitaudit.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/fahimjahingir-arch/splitaudit"
+"Worked example" = "https://github.com/fahimjahingir-arch/herg-scaffold-split-benchmark"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
