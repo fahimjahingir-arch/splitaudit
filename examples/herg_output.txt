@@ -1,0 +1,50 @@
+TDC hERG_Karim: 13136 curated molecules
+
+========================================================================
+random split  [random_s0]
+========================================================================
+10508 train / 1314 test molecules
+
+  fingerprint-identical to a training molecule     311  ( 23.7%)
+    of which share a training structure exactly    306  ( 23.3%)
+  near-duplicate (Tanimoto >= 0.9)                362  ( 27.5%)
+  scaffold also present in training                819  ( 62.3%)
+  genuinely novel (max Tanimoto < 0.4)            83  (  6.3%)
+
+  nearest-neighbour similarity to training   median 0.811  (p25 0.714, p75 0.942)
+  close relatives per test molecule             mean 0.39, max 5 at Tanimoto >= 0.9
+
+  VERDICT: badly leaking: 23.7% of the test set is fingerprint-identical to training. 306 of them are the same structure as a training molecule; scores from this split are optimistic
+
+========================================================================
+scaffold split (the usual recipe)  [scaffoldonly_s0]
+========================================================================
+10508 train / 1315 test molecules
+
+  fingerprint-identical to a training molecule     192  ( 14.6%)
+    of which share a training structure exactly    190  ( 14.4%)
+  near-duplicate (Tanimoto >= 0.9)                228  ( 17.3%)
+  scaffold also present in training                  0  (  0.0%)
+  genuinely novel (max Tanimoto < 0.4)           146  ( 11.1%)
+
+  nearest-neighbour similarity to training   median 0.733  (p25 0.587, p75 0.824)
+  close relatives per test molecule             mean 0.23, max 5 at Tanimoto >= 0.9
+
+  VERDICT: badly leaking: 14.6% of the test set is fingerprint-identical to training. 190 of them are the same structure as a training molecule; scores from this split are optimistic
+
+========================================================================
+scaffold + stereoisomer groups  [group_s0]
+========================================================================
+10508 train / 1315 test molecules
+
+  fingerprint-identical to a training molecule       3  (  0.2%)
+    of which share a training structure exactly      0  (  0.0%)
+  near-duplicate (Tanimoto >= 0.9)                 56  (  4.3%)
+  scaffold also present in training                  0  (  0.0%)
+  genuinely novel (max Tanimoto < 0.4)           139  ( 10.6%)
+
+  nearest-neighbour similarity to training   median 0.699  (p25 0.585, p75 0.778)
+  close relatives per test molecule             mean 0.06, max 3 at Tanimoto >= 0.9
+
+  VERDICT: effectively clean: 3 of 1315 test molecules (0.2%) collide with a training fingerprint, but none shares a training structure; this is fingerprint resolution, not leakage
+
