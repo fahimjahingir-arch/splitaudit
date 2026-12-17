@@ -69,11 +69,36 @@ Three pieces, each small enough to read:
 * **`grouped_split`** assigns whole groups, never parts of one. A group cannot be half held out
   without reintroducing the leak, so the test fraction is approximate by design.
 
+## Which model are you auditing?
+
+Whether two enantiomers are "the same molecule" depends on the model, so it is an argument rather
+than an assumption:
+
+```bash
+splitaudit audit train.csv test.csv                        # 2D fingerprint model (default)
+splitaudit audit train.csv test.csv --stereo distinguish   # 3D-aware model
+```
+
+On TDC's hERG set under a random split, the choice is worth a factor of six:
+
+| | identical to training | exact structure match |
+|---|---|---|
+| `--stereo group` (2D model) | 311 of 1314 (**23.7%**) | 306 |
+| `--stereo distinguish` (3D model) | 51 of 1314 (**3.9%**) | **0** |
+
+Most of what leaks into a 2D model's test set is stereoisomers of training compounds. For a model
+that can read stereochemistry, those are different molecules and the leak largely disappears. The
+grouped split this tool builds closes both: 3 of 1315 (0.2%) either way.
+
+**Under `--stereo distinguish`, read the structure match as firm and the fingerprint count as an
+upper bound.** Chirality-aware Morgan bits do not always separate enantiomers: when a
+stereocentre's substituents are symmetric out to the fingerprint radius, both configurations hash
+identically — verified unchanged at 16384 bits, so it is not a collision. That is what the 51
+above are, against 0 genuine structural matches. A report records which mode produced it, because
+the two numbers are not comparable.
+
 ## What it does not do
 
-* **It is fingerprint-based.** Two molecules with the same ECFP4 bits are treated as the same
-  molecule, which is right for a fingerprint model and wrong for one that reads stereochemistry.
-  If your model sees 3D structure, this audit is conservative in the wrong direction.
 * **It says nothing about label noise**, time-based leakage, or an assay measuring two things.
 * **It is not a verdict on your model**, only on your split.
 

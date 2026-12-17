@@ -11,7 +11,8 @@ from dataclasses import dataclass, field, asdict
 
 import numpy as np
 
-from .chem import flat_key, max_similarity, morgan_fps, neighbour_counts, scaffold_key
+from .chem import (flat_key, max_similarity, morgan_fps, neighbour_counts,
+                   scaffold_key, stereo_key)
 
 IDENTICAL = 1.0      # same fingerprint: indistinguishable to a fingerprint model
 NEAR = 0.9           # a close analogue
@@ -29,6 +30,10 @@ class AuditReport:
     novel: int
     similarity: dict = field(default_factory=dict)
     crowding: dict = field(default_factory=dict)
+    #: Which stereo mode produced this report. Recorded because the two are not comparable:
+    #: "group" counts enantiomers as the same molecule and "distinguish" does not, so a leak
+    #: rate from one must never be quoted against the other.
+    stereo: str = "group"
 
     @property
     def leak_rate(self) -> float:
@@ -84,40 +89,57 @@ class AuditReport:
                 f"training.{stereo} scores from this split are optimistic")
 
 
-def audit_split(train_smiles, test_smiles, radius: int = 2, n_bits: int = 2048) -> AuditReport:
+def audit_split(train_smiles, test_smiles, radius: int = 2, n_bits: int = 2048,
+                stereo: str = "group") -> AuditReport:
     """Measure how much of ``test_smiles`` the training set already contains.
 
     Returns an :class:`AuditReport`. Nothing here needs labels or a model: leakage is a property
     of the split itself, so it can be checked before anything is trained.
+
+    ``stereo`` must match the model being evaluated. The default, "group", uses plain ECFP and
+    the stereo-free structure key, so two enantiomers count as the same molecule - which is what
+    a 2D fingerprint model sees. "distinguish" switches to chirality-aware fingerprints and the
+    stereo-preserving key, so enantiomers are different molecules; use it for a model that reads
+    3D structure, where merging them reports leakage that is not leakage for that model.
     """
+    if stereo not in ("group", "distinguish"):
+        raise ValueError(f"stereo must be 'group' or 'distinguish', got {stereo!r}")
+    chiral = stereo == "distinguish"
+    identity = stereo_key if chiral else flat_key
     train_smiles = list(train_smiles)
     test_smiles = list(test_smiles)
     if not test_smiles:
-        return AuditReport(len(train_smiles), 0, 0, 0, 0, 0, 0)
+        return AuditReport(len(train_smiles), 0, 0, 0, 0, 0, 0, stereo=stereo)
 
-    train_fps = morgan_fps(train_smiles, radius, n_bits)
-    test_fps = morgan_fps(test_smiles, radius, n_bits)
+    train_fps = morgan_fps(train_smiles, radius, n_bits, chirality=chiral)
+    test_fps = morgan_fps(test_smiles, radius, n_bits, chirality=chiral)
 
     sim = max_similarity(test_fps, train_fps)
     crowd = neighbour_counts(test_fps, train_fps, NEAR)
 
-    train_flat = {flat_key(s) for s in train_smiles}
+    # The identity key follows the mode: stereo-free in "group", stereo-preserving in
+    # "distinguish". Using flat_key in both would report an enantiomer as a structural match even
+    # when the caller has just said the model can tell them apart.
+    train_identity = {identity(s) for s in train_smiles}
     train_scaffolds = {scaffold_key(s) for s in train_smiles}
 
-    # Stereo twins are counted in full, not net of the identical ones. A stereoisomer IS
-    # fingerprint-identical, so netting them off made this line read 0 on every real dataset;
-    # reported in full it says what kind of leak the identical rows are.
+    # Stereo twins are counted in full, not net of the identical ones. Under "group" a
+    # stereoisomer IS fingerprint-identical, so netting them off made this line read 0 on every
+    # real dataset; reported in full it says what kind of leak the identical rows are. Under
+    # "distinguish" the count is of exact structural matches, stereochemistry included, so it
+    # falls to the molecules that really are the same compound.
     identical_mask = sim >= IDENTICAL
-    stereo = sum(1 for s in test_smiles if flat_key(s) in train_flat)
+    n_structure_match = sum(1 for s in test_smiles if identity(s) in train_identity)
 
     return AuditReport(
         n_train=len(train_smiles),
         n_test=len(test_smiles),
         identical=int(identical_mask.sum()),
         near_duplicate=int((sim >= NEAR).sum()),
-        stereo_twin=int(stereo),
+        stereo_twin=int(n_structure_match),
         shared_scaffold=sum(1 for s in test_smiles if scaffold_key(s) in train_scaffolds),
         novel=int((sim < NOVEL).sum()),
+        stereo=stereo,
         similarity={"median": float(np.median(sim)),
                     "p25": float(np.percentile(sim, 25)),
                     "p75": float(np.percentile(sim, 75)),
