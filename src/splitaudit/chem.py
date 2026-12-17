@@ -37,10 +37,22 @@ def flat_key(smiles: str) -> str:
     return Chem.MolToSmiles(parse(smiles), isomericSmiles=False)
 
 
-def morgan_fps(smiles, radius: int = 2, n_bits: int = 2048) -> list:
-    """ECFP-like fingerprints as RDKit bit vectors, for fast bulk Tanimoto."""
-    gen = rdFingerprintGenerator.GetMorganGenerator(radius=radius, fpSize=n_bits)
+def morgan_fps(smiles, radius: int = 2, n_bits: int = 2048,
+               chirality: bool = False) -> list:
+    """ECFP-like fingerprints as RDKit bit vectors, for fast bulk Tanimoto.
+
+    ``chirality=False`` is plain ECFP: two enantiomers get identical bits, which is what a 2D
+    fingerprint model actually sees. ``chirality=True`` adds the stereo tags, so enantiomers are
+    distinguishable - the right setting when auditing a split for a model that reads 3D structure.
+    """
+    gen = rdFingerprintGenerator.GetMorganGenerator(radius=radius, fpSize=n_bits,
+                                                    includeChirality=chirality)
     return [gen.GetFingerprint(parse(s)) for s in smiles]
+
+
+def stereo_key(smiles: str) -> str:
+    """Canonical SMILES *keeping* stereochemistry: the identity key for a 3D-aware model."""
+    return Chem.MolToSmiles(parse(smiles), isomericSmiles=True)
 
 
 def max_similarity(query_fps, reference_fps) -> np.ndarray:

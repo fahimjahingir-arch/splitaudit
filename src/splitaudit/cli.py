@@ -26,6 +26,8 @@ def main(argv=None) -> int:
     a.add_argument("train"), a.add_argument("test")
     a.add_argument("--smiles-col", default="smiles")
     a.add_argument("--json", action="store_true", help="print the report as JSON")
+    a.add_argument("--stereo", choices=("group", "distinguish"), default="group",
+                   help="group: enantiomers are the same molecule, correct for a 2D fingerprint model (default). distinguish: they are different molecules, for a model that reads 3D structure.")
 
     s = sub.add_parser("split", help="write a leak-free split of one file")
     s.add_argument("data")
@@ -33,20 +35,23 @@ def main(argv=None) -> int:
     s.add_argument("--test-size", type=float, default=0.2)
     s.add_argument("--seed", type=int, default=0)
     s.add_argument("--out", default="-", help="output CSV, or - for stdout")
+    s.add_argument("--stereo", choices=("group", "distinguish"), default="group",
+                   help="group: enantiomers are the same molecule, correct for a 2D fingerprint model (default). distinguish: they are different molecules, for a model that reads 3D structure.")
 
     args = ap.parse_args(argv)
 
     if args.command == "audit":
         train = _column(pd.read_csv(args.train), args.smiles_col, args.train)
         test = _column(pd.read_csv(args.test), args.smiles_col, args.test)
-        report = audit_split(train, test)
+        report = audit_split(train, test, stereo=args.stereo)
         print(json.dumps(report.to_dict(), indent=2) if args.json else report)
         # a non-zero exit lets CI fail on a leaking split
         return 1 if report.identical or report.stereo_twin else 0
 
     frame = pd.read_csv(args.data)
     smiles = _column(frame, args.smiles_col, args.data)
-    frame["split"] = grouped_split(smiles, args.test_size, args.seed)
+    frame["split"] = grouped_split(smiles, args.test_size, args.seed,
+                                   stereo=args.stereo)
     frame.to_csv(sys.stdout if args.out == "-" else args.out, index=False)
     if args.out != "-":
         counts = frame["split"].value_counts().to_dict()
